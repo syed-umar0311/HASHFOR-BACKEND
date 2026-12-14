@@ -10,6 +10,9 @@ services:
       # and won't ever display/commit it in plaintext.
       - key: OPENAI_API_KEY
         sync: false
+      # Chat model used by every agent. Optional; defaults to gpt-4o-mini.
+      - key: OPENAI_MODEL
+        sync: false
       # Comma-separated list of frontend origins allowed to call this API.
       # Set this to your actual Vercel URL, e.g. https://your-app.vercel.app
       - key: ALLOWED_ORIGINS

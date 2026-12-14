@@ -97,7 +97,7 @@ def process_url(client: WordPressClient, url: str, site_base: str, dry_run: bool
     excerpt = strip_html(_raw(d.get("excerpt")))
     content = _raw(d.get("content"))
     row = make_row(url, title, excerpt, content)
-    s = generate_fixes(row, site_base)
+    s = generate_fixes(row, site_base, strip_html(content))
     result.recommendations = recommendations_from(s)
     new_title, new_desc = s["new_title"][:70], s["new_meta_description"][:320]
 

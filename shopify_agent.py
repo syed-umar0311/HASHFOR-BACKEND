@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 
 from cms_common import (
     CmsAuthError, Http, Log, PageResult, alt_text_for, generate_fixes, make_row,
-    recommendations_from, schema_block, upsert_schema,
+    recommendations_from, schema_block, strip_html, upsert_schema,
 )
 
 API_VERSION = os.getenv("SHOPIFY_API_VERSION", "2025-10")
@@ -167,7 +167,7 @@ def process_url(client: ShopifyClient, url: str, site_base: str, dry_run: bool, 
     cur_title = (seo.get("title_tag") or {}).get("value") or data.get("title", "")
     cur_desc = (seo.get("description_tag") or {}).get("value") or ""
     row = make_row(url, cur_title, cur_desc, data.get("body_html", ""))
-    s = generate_fixes(row, site_base)
+    s = generate_fixes(row, site_base, strip_html(data.get("body_html", "")))
     result.recommendations = recommendations_from(s)
 
     new_title, new_desc = s["new_title"][:70], s["new_meta_description"][:320]

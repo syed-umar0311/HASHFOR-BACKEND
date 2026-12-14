@@ -165,6 +165,7 @@ async def run_optimizer(
     locales: str = Form(""),
     csv_file: UploadFile = Form(...),
     run_ticket: str = Form(""),
+    force_public: str = Form(""),
 ):
     logger.info(f"Received optimization request: agents={agents}")
     verify_run_ticket(run_ticket, agents)
@@ -193,6 +194,7 @@ async def run_optimizer(
             "CSV_PATH": csv_path,
             "AGENTS": agents,
             "LOCALES": locales,
+            "FORCE_PUBLIC": "1" if force_public.strip().lower() in ("1", "true", "yes") else "",
             "PYTHONIOENCODING": "utf-8",
         })
 
@@ -205,7 +207,7 @@ async def run_optimizer(
         if csv_path and os.path.exists(csv_path):
             background_tasks.add_task(cleanup_file, csv_path)
 
-        return {"returncode": proc.returncode, "stdout": proc.stdout, "stderr": proc.stderr, "success": proc.returncode == 0}
+        return build_run_response(proc.returncode, proc.stdout, proc.stderr, github_token)
 
     except HTTPException:
         raise
@@ -218,6 +220,44 @@ async def run_optimizer(
         if csv_path and os.path.exists(csv_path):
             background_tasks.add_task(cleanup_file, csv_path)
         raise HTTPException(status_code=500, detail=f"Internal error: {str(e)}")
+
+
+SUMMARY_PREFIX = "HASHFOR_SUMMARY:"
+
+
+def _mask(text: str, token: str) -> str:
+    """The token must never reach the browser, even if a git error echoes it."""
+    import re as _re
+    s = text or ""
+    if token:
+        s = s.replace(token, "***")
+    return _re.sub(r"(https?://)[^/\s:@]+:[^/\s@]+@", r"\1***@", s)
+
+
+def build_run_response(returncode: int, stdout: str, stderr: str, token: str) -> dict:
+    """Split the orchestrator's JSON summary off stdout. `success` means the run
+    finished; `changed` says whether anything was actually pushed."""
+    summary = None
+    lines = []
+    for line in (stdout or "").splitlines():
+        if line.startswith(SUMMARY_PREFIX):
+            try:
+                summary = json.loads(line[len(SUMMARY_PREFIX):])
+            except ValueError:
+                pass
+        else:
+            lines.append(line)
+    changed = bool(summary and summary.get("changed"))
+    return {
+        "returncode": returncode,
+        "stdout": _mask("\n".join(lines), token),
+        "stderr": _mask(stderr, token),
+        "success": returncode == 0,
+        "changed": changed,
+        "partial": returncode == 0 and not changed,
+        "addressed_metrics": (summary or {}).get("addressed_metrics", []) if changed else [],
+        "summary": summary,
+    }
 
 
 async def cleanup_file(file_path: str):

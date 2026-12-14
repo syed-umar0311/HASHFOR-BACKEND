@@ -74,9 +74,14 @@ def make_row(url: str, title: str = "", meta_description: str = "", body_html: s
     return Row(url=url, title=title or "", meta_description=meta_description or "", word_count=len(text.split()))
 
 
-def generate_fixes(row: Row, site_base: str) -> Dict:
-    """Same LLM suggestions the GitHub on-page agent uses."""
-    return generate_onpage_suggestions(row, site_base)
+def generate_fixes(row: Row, site_base: str, page_text: str = "") -> Dict:
+    """Same LLM suggestions the GitHub on-page agent uses, grounded in the page's
+    own text. Raises if the AI call failed, so the page is reported as failed
+    instead of getting generic copy."""
+    s = generate_onpage_suggestions(row, site_base, page_text)
+    if not s.get("_llm_ok"):
+        raise RuntimeError("AI suggestions failed for this page; nothing was changed.")
+    return s
 
 
 def alt_text_for(row: Row, image_hint: str, site_base: str) -> str:
